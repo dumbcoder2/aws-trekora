@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trekora – Himalaya, Uttarakhand & Maharashtra treks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><b>Trekora</b><div><a href="#treks">Treks</a><a href="#book">Book</a><a href="#contact">Contact</a></div></div></nav>
+
+<header class="hero"><img class="bg" src="/images/1.jpg" alt="" onerror="fb(this)"><div class="wrap">
+  <h1>Walk where the mountains begin</h1>
+  <p>Guided treks across the Himalaya, Uttarakhand and the Sahyadris. Small groups, local guides, honest pacing.</p>
+  <a class="btn light" href="#treks">Find your trek</a>
+</div></header>
+
+<section id="treks"><div class="wrap">
+  <div class="head"><h2>Choose a region</h2><p>Each region has treks for different fitness levels and seasons.</p></div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="banner" id="banner"><img class="bg" id="bImg" alt="" onerror="fb(this)"><div><b id="bName"></b><br><span id="bBlurb"></span></div></div>
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<section class="alt"><div class="wrap why">
+  <div><h3>Local guides</h3><p>Born in the hills they lead you through.</p></div>
+  <div><h3>Small groups</h3><p>Up to 12 trekkers, so every view stays unhurried.</p></div>
+  <div><h3>Safety first</h3><p>First-aid trained leaders and oxygen on high-altitude routes.</p></div>
+</div></section>
+
+<section id="book"><div class="wrap">
+  <div class="head"><h2>Book your trek</h2><p>Pick a trek, a date and your group size. We confirm within a day.</p></div>
+  <form id="bookForm">
+    <label>Trek <select name="trek" id="trekSelect" required></select></label>
+    <div class="two">
+      <label>Start date <input type="date" name="date" required></label>
+      <label>People <input type="number" name="people" min="1" max="12" value="2" required></label>
+    </div>
+    <div class="two">
+      <label>Your name <input name="name" required></label>
+      <label>Email <input type="email" name="email" required></label>
+    </div>
+    <button class="btn" type="submit">Request booking</button>
+    <div class="msg" id="bookMsg" role="status"></div>
+  </form>
+</div></section>
+
+<section id="contact" class="alt"><div class="wrap">
+  <div class="head"><h2>Questions? Write to us</h2><p>Ask about routes, gear or the best season to go.</p></div>
+  <form id="contactForm">
+    <div class="two">
+      <label>Name <input name="name" required></label>
+      <label>Email <input type="email" name="email" required></label>
+    </div>
+    <label>Message <textarea name="message" rows="4" required></textarea></label>
+    <button class="btn" type="submit">Send message</button>
+    <div class="msg" id="contactMsg" role="status"></div>
+  </form>
+</div></section>
+
+<footer>© Trekora. Photos from Flickr via loremflickr.com.</footer>
+
+<script>
+let regions=[];
+function fb(el){ // local file missing -> picsum -> give up quietly
+  const n=(el.getAttribute('src').match(/(\d+)\.jpg/)||[0,1])[1];
+  if(!el.dataset.fb){el.dataset.fb=1;el.src=`https://picsum.photos/seed/trek${n}/1200/700`;}
+  else el.style.display='none';
+}
+const $=id=>document.getElementById(id);
+const inr=n=>'₹'+n.toLocaleString('en-IN');
+
+async function init(){
+  regions=await (await fetch('/api/regions')).json();
+  $('tabs').innerHTML=regions.map((r,i)=>`<button class="tab" role="tab" data-i="${i}">${r.name}</button>`).join('');
+  $('trekSelect').innerHTML=regions.map(r=>`<optgroup label="${r.name}">${r.treks.map(t=>`<option value="${t.name}">${t.name} (${inr(t.price)})</option>`).join('')}</optgroup>`).join('');
+  $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)show(+b.dataset.i)};
+  show(0);
+}
+function show(i){
+  const r=regions[i];
+  document.querySelectorAll('.tab').forEach((b,j)=>b.setAttribute('aria-selected',j===i));
+  $('bImg').removeAttribute('data-fb');$('bImg').src=r.image;
+  $('bName').textContent=`${r.name} · ${r.state}`;
+  $('bBlurb').textContent=r.blurb;
+  $('grid').innerHTML=r.treks.map(t=>`
+   <article class="card">
+     <div class="ph"><img src="${t.image}" alt="${t.name}" loading="lazy" onerror="fb(this)"></div>
+     <div class="body"><h3>${t.name}</h3>
+       <div class="meta"><span>${t.days} day${t.days>1?'s':''}</span><span>${t.level}</span><span>${t.altitude}</span></div>
+       <div class="row"><span class="price">${inr(t.price)} / person</span>
+       <button class="btn" data-trek="${t.name}">Book</button></div></div>
+   </article>`).join('');
+}
+$('grid').onclick=e=>{const b=e.target.closest('[data-trek]');if(!b)return;$('trekSelect').value=b.dataset.trek;$('book').scrollIntoView({behavior:'smooth'})};
+
+async function send(form,url,msgEl,okText){
+  const m=$(msgEl);m.className='msg';m.textContent='Sending…';
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+  const d=await res.json();
+  m.className='msg '+(res.ok?'ok':'err');
+  m.textContent=res.ok?okText:d.error;
+  if(res.ok)form.reset();
+}
+$('bookForm').onsubmit=e=>{e.preventDefault();send(e.target,'/api/book','bookMsg','Request received. We will email you within a day.')};
+$('contactForm').onsubmit=e=>{e.preventDefault();send(e.target,'/api/contact','contactMsg','Message sent. Thank you!')};
+// Hide broken images gracefully: cards keep their tinted placeholder
+init();
+</script>
+</body>
+</html>
